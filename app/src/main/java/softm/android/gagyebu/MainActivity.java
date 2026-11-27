@@ -77,6 +77,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import softm.hannun.review.HannunInAppReviewManager;
 import softm.hannun.update.HannunInAppUpdateManager;
 
 import java.util.Collections;
@@ -134,6 +135,7 @@ public final class MainActivity extends Activity {
     private boolean notificationAccessPromptShown;
     private SuiteAuthManager suiteAuth;
     private HannunInAppUpdateManager appUpdater;
+    private HannunInAppReviewManager appReviewer;
     private final Runnable interstitialOpportunity = this::showInterstitialIfReady;
     private final Runnable remoteLoadTimeout = () -> {
         if (web == null || webReady || usingOfflineCopy || isFinishing() || isDestroyed()) return;
@@ -151,6 +153,7 @@ public final class MainActivity extends Activity {
         configureWebView();
         suiteAuth = new SuiteAuthManager(this, () -> dispatchNativeEvent("gagyebu:account-changed"));
         appUpdater = new HannunInAppUpdateManager(this, () -> dispatchNativeEvent("gagyebu:update-status"));
+        appReviewer = new HannunInAppReviewManager(this);
         suiteAuth.handleIntent(getIntent());
         registerCaptureReceiver();
         initializeAdvertising();
@@ -1347,12 +1350,14 @@ public final class MainActivity extends Activity {
         if (adFitBanner != null) adFitBanner.resume();
         dispatchNativeEvent("gagyebu:native-status");
         if (appUpdater != null) appUpdater.onResume();
+        if (appReviewer != null) appReviewer.onResume();
         dispatchNativeEvent("gagyebu:update-status");
         if (suiteAuth != null) suiteAuth.refresh();
     }
 
     @Override
     protected void onPause() {
+        if (appReviewer != null) appReviewer.onPause();
         if (appUpdater != null) appUpdater.onPause();
         activityResumed = false;
         if (adaptiveBannerAd != null) adaptiveBannerAd.pause();
@@ -1419,6 +1424,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.removeCallbacks(remoteLoadTimeout);
+        if (appReviewer != null) appReviewer.destroy();
         if (appUpdater != null) appUpdater.destroy();
         if (suiteAuth != null) suiteAuth.destroy();
         adHandler.removeCallbacks(interstitialOpportunity);
